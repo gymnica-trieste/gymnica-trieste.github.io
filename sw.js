@@ -1,5 +1,5 @@
 // Service worker Gymnica: notifiche push + funzionamento offline di base
-const CACHE = 'gymnica-v2'
+const CACHE = 'gymnica-v3'
 const BASE = new URL(self.registration.scope).pathname
 self.addEventListener('install', (e) => { self.skipWaiting() })
 self.addEventListener('activate', (e) => {
@@ -20,13 +20,21 @@ self.addEventListener('fetch', (e) => {
 self.addEventListener('push', (e) => {
   let d = {}
   try { d = e.data ? e.data.json() : {} } catch { d = { title: 'Gymnica', body: e.data && e.data.text() } }
-  e.waitUntil(self.registration.showNotification(d.title || 'Gymnica 2.0', {
-    body: d.body || '',
-    icon: BASE + 'icon-192.png',
-    badge: BASE + 'icon-192.png',
-    tag: d.tag,
-    data: { url: d.url || '' },
-  }))
+  e.waitUntil(Promise.all([
+    self.registration.showNotification(d.title || 'Gymnica 2.0', {
+      body: d.body || '',
+      icon: BASE + 'icon-192.png',
+      badge: BASE + 'badge-96.png',
+      tag: d.tag,
+      renotify: !!d.tag,
+      timestamp: d.ts || Date.now(),
+      vibrate: d.urgent ? [120, 60, 120] : [80],
+      requireInteraction: !!d.urgent && /^🔔/.test(d.title || ''),
+      data: { url: d.url || '' },
+    }),
+    // pallino sull'icona dell'app
+    (self.navigator && 'setAppBadge' in self.navigator) ? self.navigator.setAppBadge().catch(() => {}) : null,
+  ]))
 })
 self.addEventListener('notificationclick', (e) => {
   e.notification.close()
